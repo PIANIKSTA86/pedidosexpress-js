@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sql } from '@vercel/postgres';
+import { pool } from '@/lib/db';
 
 export async function GET() {
-  const { rows } = await sql`SELECT id, name, price, stock FROM products`;
+  const [rows] = await pool.execute('SELECT id, name, price, stock FROM products');
   return NextResponse.json(rows);
 }
 
@@ -13,6 +13,6 @@ export async function POST(req: NextRequest) {
   }
 
   const { name, price, stock } = await req.json();
-  await sql`INSERT INTO products (name, price, stock) VALUES (${name}, ${price}, ${stock})`;
+  await pool.execute('INSERT INTO products (name, price, stock) VALUES (?, ?, ?)', [name, price, stock]);
   return NextResponse.json({ message: 'Producto creado' });
 }

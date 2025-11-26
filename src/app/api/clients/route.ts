@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sql } from '@vercel/postgres';
+import { pool } from '@/lib/db';
 
 export async function GET(req: NextRequest) {
   const role = req.headers.get('user-role');
@@ -7,12 +7,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
   }
 
-  const { rows } = await sql`SELECT * FROM clients`;
+  const [rows] = await pool.execute('SELECT * FROM clients');
   return NextResponse.json(rows);
 }
 
 export async function POST(req: NextRequest) {
   const { name, contact } = await req.json();
-  const { rows } = await sql`INSERT INTO clients (name, contact) VALUES (${name}, ${contact}) RETURNING *`;
-  return NextResponse.json(rows[0]);
+  const [result] = await pool.execute('INSERT INTO clients (name, contact) VALUES (?, ?)', [name, contact]);
+  const insertId = (result as any).insertId;
+  const [rows] = await pool.execute('SELECT * FROM clients WHERE id = ?', [insertId]);
+  return NextResponse.json((rows as any[])[0]);
 }

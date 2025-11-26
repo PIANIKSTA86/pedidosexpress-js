@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sql } from '@vercel/postgres';
+import { pool } from '@/lib/db';
 import * as XLSX from 'xlsx';
 
 export async function GET(req: NextRequest) {
@@ -9,14 +9,13 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const startDate = searchParams.get('start');
-  const endDate = searchParams.get('end');
+  const startDate = searchParams.get('start') || '2023-01-01';
+  const endDate = searchParams.get('end') || new Date().toISOString().split('T')[0];
 
-  let query = 'SELECT * FROM orders WHERE created_at >= $1 AND created_at <= $2';
-  const { rows } = await sql.query(query, [startDate, endDate]);
+  const [rows] = await pool.execute('SELECT * FROM orders WHERE created_at >= ? AND created_at <= ?', [startDate, endDate]);
 
   // Generar Excel
-  const ws = XLSX.utils.json_to_sheet(rows);
+  const ws = XLSX.utils.json_to_sheet(rows as any[]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Reportes');
   const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });

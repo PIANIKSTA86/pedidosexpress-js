@@ -1,52 +1,74 @@
-import { sql } from '@vercel/postgres';
+import mysql from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 
+const pool = mysql.createPool({
+  host: process.env.MYSQL_HOST || 'localhost',
+  user: process.env.MYSQL_USER || 'root',
+  password: process.env.MYSQL_PASSWORD || '',
+  database: process.env.MYSQL_DATABASE || 'pedidos_nia',
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+});
+
 export async function createTables() {
-  await sql`
+  await pool.execute(`
     CREATE TABLE IF NOT EXISTS users (
-      id SERIAL PRIMARY KEY,
+      id INT AUTO_INCREMENT PRIMARY KEY,
       name VARCHAR(255) NOT NULL,
       email VARCHAR(255) UNIQUE NOT NULL,
-      role VARCHAR(50) NOT NULL,
+      role ENUM('admin', 'vendedor') NOT NULL,
       password VARCHAR(255) NOT NULL
     );
-  `;
+  `);
 
-  await sql`
+  await pool.execute(`
     CREATE TABLE IF NOT EXISTS products (
-      id SERIAL PRIMARY KEY,
+      id INT AUTO_INCREMENT PRIMARY KEY,
       name VARCHAR(255) NOT NULL,
       price DECIMAL(10,2) NOT NULL,
       stock INT NOT NULL
     );
-  `;
+  `);
 
-  await sql`
+  await pool.execute(`
     CREATE TABLE IF NOT EXISTS clients (
-      id SERIAL PRIMARY KEY,
+      id INT AUTO_INCREMENT PRIMARY KEY,
       name VARCHAR(255) NOT NULL,
       contact VARCHAR(255)
     );
-  `;
+  `);
 
-  await sql`
+  await pool.execute(`
     CREATE TABLE IF NOT EXISTS orders (
-      id SERIAL PRIMARY KEY,
-      vendor_id INT REFERENCES users(id),
-      client_id INT REFERENCES clients(id),
-      products JSONB NOT NULL,
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      vendor_id INT,
+      client_id INT,
+      products JSON NOT NULL,
       total DECIMAL(10,2) NOT NULL,
-      status VARCHAR(50) NOT NULL,
-      created_at TIMESTAMP DEFAULT NOW()
+      status ENUM('pending', 'approved', 'delivered') NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (vendor_id) REFERENCES users(id),
+      FOREIGN KEY (client_id) REFERENCES clients(id)
     );
-  `;
+  `);
+
+  // Insertar usuario admin de prueba
+  const hashedPassword = await bcrypt.hash('admin123', 10);
+  await pool.execute(`
+    INSERT INTO users (name, email, role, password)
+    VALUES ('Admin', 'admin@nia.com', 'admin', ?)
+    ON DUPLICATE KEY UPDATE email=email
+  `, [hashedPassword]);
 
   // Insertar productos de prueba
-  await sql`
+  await pool.execute(`
     INSERT INTO products (name, price, stock)
-    VALUES 
+    VALUES
       ('Producto A', 10.00, 100),
       ('Producto B', 20.00, 50)
-    ON CONFLICT DO NOTHING;
-  `;
+    ON DUPLICATE KEY UPDATE name=name
+  `);
 }
+
+export { pool };
